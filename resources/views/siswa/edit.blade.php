@@ -96,6 +96,18 @@
                 </div>
 
                 <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Password Baru</label>
+                    <input type="password" name="password" 
+                           class="w-full border rounded-md px-3 py-2 focus:ring-green-500 focus:border-green-500
+                           @error('password') border-red-500 ring-red-500 @else border-gray-300 dark:border-[#333333] @enderror"
+                           placeholder="Isi jika ingin mengganti password">
+                    
+                    @error('password')
+                        <div class="text-red-600 text-xs mt-1">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="md:col-span-2">
     <label class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Foto Siswa (Biarkan kosong jika tidak diubah)</label>
     <input type="file" name="foto" accept="image/*" class="w-full border border-gray-300 dark:border-[#333333] rounded-md px-3 py-2">
     @if($siswa->foto)

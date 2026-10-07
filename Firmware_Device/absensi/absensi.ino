@@ -27,6 +27,9 @@ void setup() {
   pinMode(BUZZER_PIN, OUTPUT);
   digitalWrite(BUZZER_PIN, LOW);
 
+  // Inisialisasi I2C DULU sebelum LCD & RTC
+  Wire.begin(SDA_PIN, SCL_PIN);
+
   // Inisialisasi LCD
   lcd.init();
   lcd.backlight();
@@ -34,7 +37,6 @@ void setup() {
   delay(1500);
 
   // Inisialisasi RTC
-  Wire.begin(SDA_PIN, SCL_PIN);
   if (rtc.begin()) {
     rtcAvailable = true;
     Serial.println("✅ RTC Found");
@@ -164,7 +166,7 @@ void loop() {
 
   // Update status display setiap 3 detik
   static unsigned long statusUpdate = 0;
-  if (millis() - statusUpdate > 100000) {
+  if (millis() - statusUpdate > 3000) {
     updateStatusDisplay();
     statusUpdate = millis();
   }

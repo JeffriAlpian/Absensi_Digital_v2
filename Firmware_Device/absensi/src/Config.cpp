@@ -3,7 +3,7 @@
 // =============================
 // 🔹 KONFIGURASI ACCESS POINT
 // =============================
-const char *apSSID = "Konfigurasi_Absen_Antena";
+const char *apSSID = "Konfigurasi_Alat_Absen";
 const char *apPASS = NULL;
 
 // =============================

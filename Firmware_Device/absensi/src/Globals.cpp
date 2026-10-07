@@ -42,3 +42,5 @@ String serverUrl_Full = "";
 String apiKey = "";
 String deviceName = "";
 String uid = "";
+
+

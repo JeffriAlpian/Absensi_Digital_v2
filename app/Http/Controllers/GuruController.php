@@ -108,6 +108,7 @@ class GuruController extends Controller
             'nip' => 'required|unique:guru,nip,'.$guru->id,
             'nama' => 'required',
             'jabatan' => 'required',
+            'password' => 'nullable|min:6',
         ], [
             'nip.required' => 'NIP wajib diisi.',
             'nip.unique' => 'NIP sudah terdaftar.',
@@ -116,15 +117,22 @@ class GuruController extends Controller
         ]);
 
         // Update Data Guru
-        $guru->update($request->all());
+        $guru->update($request->except('password'));
+
+        $userData = [];
+        if ($old_nip != $request->nip) {
+            $userData['username'] = $request->nip;
+        }
+        
+        if ($request->filled('password')) {
+            $userData['password'] = Hash::make($request->password);
+        }
+
+        if (!empty($userData)) {
+            User::where('username', $old_nip)->update($userData);
+        }
 
         if ($old_nip != $request->nip) {
-            // Update juga data usernya
-            User::where('username', $old_nip)->update([
-                'username' => $request->nip,
-                'password' => Hash::make($request->password),
-            ]);
-
             // Hapus QR Code lama
             if (Storage::exists('public/qr/'.$old_nip.'.png')) {
                 Storage::delete('public/qr/'.$old_nip.'.png');

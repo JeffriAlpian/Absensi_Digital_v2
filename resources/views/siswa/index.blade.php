@@ -36,6 +36,18 @@
                 </button>
             </a>
 
+            <a href="{{ route('cetak.kartu.ujian.semua') }}" target="_blank">
+                <button class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded shadow">
+                    <i class="fa-solid fa-file-pdf mr-2"></i>Cetak Kartu Ujian Semua
+                </button>
+            </a>
+
+            <a href="{{ route('kartu.ujian.config') }}">
+                <button class="bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded shadow">
+                    <i class="fa-solid fa-gear mr-2"></i>Konfig Kartu Ujian
+                </button>
+            </a>
+
             <a href="{{ route('import.excel.form') }}">
                 <button class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded shadow">
                     <i class="fa-solid fa-file-import mr-2"></i>Import dari Excel
@@ -48,6 +60,12 @@
                     <a href="{{ route('cetak.kartu.siswa.kelas', request('kelas_id')) }}" target="_blank">
                         <button class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded shadow">
                             <i class="fa-solid fa-print mr-2"></i>Cetak Kartu Kelas Ini
+                        </button>
+                    </a>
+
+                    <a href="{{ route('cetak.kartu.ujian.kelas', request('kelas_id')) }}" target="_blank">
+                        <button class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded shadow">
+                            <i class="fa-solid fa-file-pdf mr-2"></i>Cetak Ujian Kelas Ini
                         </button>
                     </a>
 
@@ -95,6 +113,10 @@
                 <button type="button" onclick="submitBulkAction('{{ route('cetak.kartu.siswa.banyak') }}', '_blank')"
                     class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-1.5 rounded text-sm shadow">
                     <i class="fa-solid fa-print mr-1"></i> Cetak Terpilih
+                </button>
+                <button type="button" onclick="submitBulkAction('{{ route('cetak.kartu.ujian.banyak') }}', '_blank')"
+                    class="bg-purple-500 hover:bg-purple-600 text-white px-3 py-1.5 rounded text-sm shadow">
+                    <i class="fa-solid fa-file-pdf mr-1"></i> Cetak Ujian Terpilih
                 </button>
                 <button type="button"
                     onclick="submitBulkAction('{{ route('siswa.hapus_banyak') }}', '_self', 'Yakin ingin menghapus/mengeluarkan semua siswa yang dipilih?')"

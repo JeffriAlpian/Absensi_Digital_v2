@@ -142,10 +142,11 @@ class SiswaController extends Controller
             'nis' => 'required|unique:siswa,nis,'.$id,
             'nisn' => 'required|unique:siswa,nisn,'.$id,
             'nama' => 'required',
+            'password' => 'nullable|min:6',
             'foto' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:50000',
         ]);
 
-        $data_update = $request->except(['foto']);
+        $data_update = $request->except(['foto', 'password']);
 
        // Proses Update Foto
         if ($request->hasFile('foto')) {
@@ -171,14 +172,23 @@ class SiswaController extends Controller
         // Update Data
         $siswa->update($data_update);
 
-        // Cek jika NISN berubah, update User & QR
+        // Update User & QR
+        $userData = [];
         if ($old_nisn !== $request->nisn) {
-            // Update Username di tabel User
-            User::where('username', $old_nisn)->update([
-                'username' => $request->nisn,
-                'password' => Hash::make($request->nisn), // Reset password ke NISN baru
-            ]);
+            $userData['username'] = $request->nisn;
+        }
+        
+        if ($request->filled('password')) {
+            $userData['password'] = Hash::make($request->password);
+        } elseif ($old_nisn !== $request->nisn) {
+            $userData['password'] = Hash::make($request->nisn); // Reset password ke NISN baru jika NISN berubah dan password kosong
+        }
 
+        if (!empty($userData)) {
+            User::where('username', $old_nisn)->update($userData);
+        }
+
+        if ($old_nisn !== $request->nisn) {
             // Hapus QR lama & Buat baru
             if (Storage::exists('public/qr/'.$old_nisn.'.png')) {
                 Storage::delete('public/qr/'.$old_nisn.'.png');

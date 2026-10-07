@@ -85,6 +85,15 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::post('/cetak-kartu/siswa/banyak', [CetakKartuController::class, 'cetakSiswaBanyak'])->name('cetak.kartu.siswa.banyak');
 
     Route::get('/cetak-kartu/siswa/kelas/{kelas_id}', [CetakKartuController::class, 'cetakSiswaPerKelas'])->name('cetak.kartu.siswa.kelas');
+
+    // Kartu Ujian Routes
+    Route::get('/kartu-ujian/config', [App\Http\Controllers\KartuUjianConfigController::class, 'index'])->name('kartu.ujian.config');
+    Route::post('/kartu-ujian/config', [App\Http\Controllers\KartuUjianConfigController::class, 'updateConfig'])->name('kartu.ujian.config.update');
+    Route::post('/kartu-ujian/generate', [App\Http\Controllers\KartuUjianConfigController::class, 'generateNomor'])->name('kartu.ujian.generate');
+    
+    Route::get('/cetak-kartu-ujian/semua', [App\Http\Controllers\CetakKartuUjianController::class, 'cetakSemua'])->name('cetak.kartu.ujian.semua');
+    Route::get('/cetak-kartu-ujian/kelas/{kelas_id}', [App\Http\Controllers\CetakKartuUjianController::class, 'cetakPerKelas'])->name('cetak.kartu.ujian.kelas');
+    Route::post('/cetak-kartu-ujian/banyak', [App\Http\Controllers\CetakKartuUjianController::class, 'cetakBanyak'])->name('cetak.kartu.ujian.banyak');
 });
 
 Route::prefix('kelas')->name('kelas.')->middleware(['auth', 'role:admin'])->group(function () {

@@ -34,4 +34,9 @@ class Siswa extends Model
     {
         return $this->hasMany(Absensi::class, 'siswa_id');
     }
+
+    public function kartuUjian()
+    {
+        return $this->hasOne(KartuUjian::class, 'id_siswa');
+    }
 }
