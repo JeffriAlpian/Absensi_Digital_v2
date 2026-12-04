@@ -4,6 +4,7 @@
 // =============================
 // ⚙️ UTILITY FUNCTIONS (SPI select & buzzer)
 // =============================
+void initHardwarePins();
 void selectRFID();
 void selectSD();
 void deselectAll();

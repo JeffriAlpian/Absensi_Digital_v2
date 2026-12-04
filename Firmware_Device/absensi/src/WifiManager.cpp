@@ -1,5 +1,6 @@
 #include "../include/WifiManager.h"
 #include "../include/Globals.h"
+#include "../include/Config.h"
 #include "../include/Display.h"
 #include "../include/OfflineData.h"
 
@@ -89,15 +90,26 @@ bool checkInternetConnection() {
 
 void connectWiFi() {
   displayDebug("Connecting WiFi", ssid, 0, false);
-  Serial.println("🔄 Connecting WiFi...");
+  Serial.println("🔄 Connecting WiFi to: " + ssid);
 
+  // Optimasi WiFi stack
+  WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
+  WiFi.setOutputPower(WIFI_TX_POWER); // Reduksi lonjakan arus RF agar tidak brownout saat peripheral aktif
+
   WiFi.begin(ssid.c_str(), password.c_str());
 
   int attempts = 0;
-  while (WiFi.status() != WL_CONNECTED && attempts < 20) {
+  int maxAttempts = WIFI_TIMEOUT_SEC * 2; // 20 detik (delay 500ms per loop)
+
+  while (WiFi.status() != WL_CONNECTED && attempts < maxAttempts) {
     delay(500);
     Serial.print(".");
+    if (attempts % 4 == 0) {
+      String dots = "";
+      for (int d = 0; d < (attempts / 4) % 4; d++) dots += ".";
+      displayDebug("Connecting WiFi" + dots, ssid, 0, false);
+    }
     attempts++;
   }
 
@@ -106,7 +118,7 @@ void connectWiFi() {
     apModeActive = false;
 
     displayDebug("WiFi Connected", WiFi.localIP().toString(), 1500);
-    Serial.println("\n✅ WiFi Connected!");
+    Serial.println("\n✅ WiFi Connected! IP: " + WiFi.localIP().toString());
 
     // Cek koneksi internet setelah WiFi terhubung
     checkInternetConnection();
@@ -116,10 +128,10 @@ void connectWiFi() {
       sendOfflineData();
     }
   } else {
-    // PERBAIKAN: Set wifiConnected ke false
     wifiConnected = false;
     internetAvailable = false;
-    Serial.println("\n❌ WiFi Connection Failed");
+    Serial.print("\n❌ WiFi Connection Failed! Status code: ");
+    Serial.println(WiFi.status());
   }
 }
 
@@ -127,27 +139,24 @@ void checkWiFiAndInternet() {
   if (WiFi.status() != WL_CONNECTED) {
     wifiConnected = false;
     internetAvailable = false;
-    Serial.println("⚠️ WiFi disconnected");
+    Serial.println("⚠️ WiFi terputus, mencoba koneksi ulang...");
 
-    // Coba reconnect hanya jika SSID tidak kosong
     if (ssid != "") {
-      Serial.println("Trying to reconnect...");
-      WiFi.begin(ssid.c_str(), password.c_str());
+      WiFi.reconnect();
 
-      // Tunggu 5 detik untuk koneksi
+      // Tunggu hingga 6 detik untuk rekoneksi
       unsigned long start = millis();
-      while (WiFi.status() != WL_CONNECTED && millis() - start < 5000) {
-        delay(100);
+      while (WiFi.status() != WL_CONNECTED && millis() - start < 6000) {
+        delay(200);
+        yield();
       }
 
       if (WiFi.status() == WL_CONNECTED) {
         wifiConnected = true;
         displayDebug("WiFi Reconnected", "Checking...", 1500);
         Serial.println("✅ WiFi reconnected!");
-        // Cek koneksi internet setelah reconnect
         checkInternetConnection();
 
-        // Kirim data offline jika internet tersedia
         if (internetAvailable) {
           sendOfflineData();
         }
@@ -157,7 +166,6 @@ void checkWiFiAndInternet() {
     }
   } else {
     wifiConnected = true;
-    // Cek koneksi internet secara periodic
     checkInternetConnection();
   }
 }

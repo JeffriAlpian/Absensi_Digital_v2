@@ -17,15 +17,17 @@
 #include "include/OfflineData.h"
 
 // =============================
-// ⚙️ SETUP - LOGIKA DIPERBAIKI
+// ⚙️ SETUP - LOGIKA DIPERBAIKI & OPTIMALISASI
 // =============================
 void setup() {
   Serial.begin(115200);
+  delay(100);
+  Serial.println("\n\n=== SISTEM ABSENSI RFID WEMOS D1 MINI ===");
+
   EEPROM.begin(EEPROM_SIZE);
 
-  // Inisialisasi pin
-  pinMode(BUZZER_PIN, OUTPUT);
-  digitalWrite(BUZZER_PIN, LOW);
+  // Inisialisasi pin aman (Pasifkan CS SPI dan buzzer terlebih dahulu)
+  initHardwarePins();
 
   // Inisialisasi I2C DULU sebelum LCD & RTC
   Wire.begin(SDA_PIN, SCL_PIN);
@@ -34,7 +36,7 @@ void setup() {
   lcd.init();
   lcd.backlight();
   displayDebug("System Init...", "Please wait", 1500);
-  delay(1500);
+  delay(1000);
 
   // Inisialisasi RTC
   if (rtc.begin()) {
@@ -56,9 +58,11 @@ void setup() {
   apiKey = readFromEEPROM(ADDR_API);
   deviceName = readFromEEPROM(ADDR_DEVICE);
 
-  // Optimasi WiFi
+  // Optimasi WiFi Stack ESP8266
+  WiFi.persistent(false);
   WiFi.setAutoReconnect(true);
   WiFi.setSleepMode(WIFI_NONE_SLEEP);
+  WiFi.setOutputPower(WIFI_TX_POWER); // Menurunkan arus puncak agar tidak brownout saat peripheral menyala
 
   // Bersihkan dan validasi konfigurasi
   ssid.trim();
@@ -76,53 +80,58 @@ void setup() {
   Serial.println("Device: " + deviceName);
   Serial.println("URL Server: " + serverUrl_Full);
 
-  // Inisialisasi Hardware SPI
-  SPI.begin();
-  pinMode(SS_RFID, OUTPUT);
-  pinMode(SS_SD, OUTPUT);
-  deselectAll();
-
-  // RFID Init
-  selectRFID();
-  rfid.PCD_Init();
-  deselectAll();
-
-  // SD Card Init
-  selectSD();
-  if (!SD.begin(SS_SD)) {
-    Serial.println("❌ SD Card Error!");
-    displayDebug("SD Card Error", "Check Card", 2000);
-  } else {
-    Serial.println("💾 SD Card Ready");
-  }
-  deselectAll();
-
   // ============================================
-  // 🔧 LOGIKA KONEKSI WIFI YANG DIPERBAIKI 🔧
+  // 🔧 1. HUBUNGKAN WIFI DULU SEBELUM SPI / RFID DIAKTIFKAN
+  // Menghindari lonjakan arus bersamaan & interferensi RF ke WiFi
   // ============================================
-
   if (ssid == "") {
-    // Jika SSID kosong, langsung mode AP
     Serial.println("SSID kosong, masuk mode AP");
     startAPConfig();
   } else {
-    // Coba koneksi WiFi
     connectWiFi();
 
-    // PERBAIKAN: Jika WiFi gagal, MASUK MODE AP
     if (!wifiConnected) {
       Serial.println("❌ WiFi gagal, masuk mode AP");
       displayDebug("WiFi Failed", "Entering AP Mode", 2000);
       delay(2000);
-      startAPConfig();  // MASUK MODE AP JIKA WIFI GAGAL
+      startAPConfig();
     } else {
-      // Cek koneksi internet setelah WiFi terhubung
       checkInternetConnection();
       if (internetAvailable) {
         syncRTCwithNTP();
       }
     }
   }
+
+  // ============================================
+  // 🔧 2. INISIALISASI SPI, RFID & SD CARD SETELAH WIFI SELESAI
+  // ============================================
+  Serial.println("🔌 Menginisialisasi Bus SPI & Modul Reader...");
+  SPI.begin();
+  deselectAll();
+
+  // RFID Init
+  selectRFID();
+  rfid.PCD_Init();
+  delay(50);
+  byte v = rfid.PCD_ReadRegister(rfid.VersionReg);
+  if (v == 0x00 || v == 0xFF) {
+    Serial.println("⚠️ Peringatan: RFID RC522 tidak merespons (periksa koneksi pin & solderan)!");
+  } else {
+    Serial.print("✅ RFID RC522 Siap. Versi Firmware: 0x");
+    Serial.println(v, HEX);
+  }
+  deselectAll();
+
+  // SD Card Init
+  selectSD();
+  if (!SD.begin(SS_SD)) {
+    Serial.println("❌ SD Card Error / Tidak Terpasang!");
+    displayDebug("SD Card Error", "Check Card", 1500);
+  } else {
+    Serial.println("💾 SD Card Ready");
+  }
+  deselectAll();
 
   // JIKA TIDAK DI MODE AP, tampilkan Ready to Scan
   if (!apModeActive) {
@@ -152,9 +161,9 @@ void loop() {
     displayReady();
   }
 
-  // Cek koneksi WiFi setiap 30 detik
+  // Cek koneksi WiFi berkala setiap 30 detik
   static unsigned long lastCheck = 0;
-  if (millis() - lastCheck > 100000) {
+  if (millis() - lastCheck > 30000) {
     checkWiFiAndInternet();
     lastCheck = millis();
   }
