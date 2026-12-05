@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title') - Absensi V2</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/logo.png') }}">
 
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
@@ -287,14 +288,8 @@
 
             {{-- Logo --}}
             <div style="padding: 20px 16px; border-bottom: 1px solid var(--gd-border); display: flex; flex-direction: column; align-items: center; flex-shrink: 0;">
-                @if(isset($sekolah_info) && $sekolah_info->logo_sekolah)
-                    <img src="{{ asset('storage/' . $sekolah_info->logo_sekolah) }}" alt="Logo"
-                        style="width: 48px; height: 48px; object-fit: contain; margin-bottom: 8px;">
-                @else
-                    <div class="gd-logo-placeholder">
-                        <i class="fas fa-building" style="color: #fff; font-size: 20px;"></i>
-                    </div>
-                @endif
+                <img src="{{ asset('images/logo.png') }}" alt="Logo"
+                    style="width: 48px; height: 48px; object-fit: contain; margin-bottom: 8px;">
                 <h1 style="font-size: 14px; font-weight: 700; color: var(--gd-text-primary); text-align: center; line-height: 1.3; margin: 0;">
                     {{ $sekolah_info->nama_sekolah ?? 'Absensi Sekolah' }}
                 </h1>

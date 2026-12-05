@@ -15,6 +15,8 @@ Route::get('/devices', [DeviceController::class, 'index']);
 Route::post('/devices', [DeviceController::class, 'store']);
 Route::put('/devices/{id}', [DeviceController::class, 'update']);
 Route::delete('/devices/{id}', [DeviceController::class, 'destroy']);
+Route::post('/device/provision', [DeviceController::class, 'provision']);
+Route::post('/device/heartbeat', [DeviceController::class, 'heartbeat']);
 
 // Siswa routes
 Route::get('/siswa/belum-rfid', [SiswaController::class, 'getBelumRfid']);

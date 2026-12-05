@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Login Absensi</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/logo.png') }}">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <style>
@@ -37,15 +38,8 @@
     <div
         class="bg-white dark:bg-[#181818] dark:text-white p-6 md:p-8 rounded-xl shadow-2xl w-full max-w-md transform transition-all duration-500 ease-in-out">
         <div class="text-center mb-4">
-            @if ($profil)
-                <img src="{{ asset('storage/' . ($profil->logo_sekolah ? $profil->logo_sekolah : 'logo')) }}"
-                    alt="Logo Sekolah" class="mx-auto h-16 mb-2">
-                <h1 class="text-xl font-bold text-green-700">{{ $profil->nama_sekolah ?? 'Sekolah Kita' }}</h1>
-            @else
-                <img src="{{ asset('storage/logo_sekolah/default-logo.png') }}" alt="Logo Sekolah"
-                    class="mx-auto h-16 mb-2">
-                <h1 class="text-xl font-bold text-green-700">Sekolah Kita</h1>
-            @endif
+            <img src="{{ asset('images/logo.png') }}" alt="Logo Sekolah" class="mx-auto h-16 mb-2 object-contain">
+            <h1 class="text-xl font-bold text-green-700">{{ $profil->nama_sekolah ?? 'Sekolah Kita' }}</h1>
         </div>
 
         <h2 class="text-2xl font-semibold text-center mb-5 text-gray-700 dark:text-gray-200">Login Absensi</h2>

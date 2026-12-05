@@ -110,6 +110,10 @@ Route::prefix('device_rfid')->name('device_rfid.')->middleware(['auth', 'role:ad
     Route::get('/{id}/edit', [DeviceRfidController::class, 'edit'])->name('edit');
     Route::put('/{id}', [DeviceRfidController::class, 'update'])->name('update');
     Route::delete('/{id}', [DeviceRfidController::class, 'destroy'])->name('destroy');
+    Route::post('/{id}/approve', [DeviceRfidController::class, 'approve'])->name('approve');
+    Route::post('/{id}/toggle-status', [DeviceRfidController::class, 'toggleStatus'])->name('toggle_status');
+    Route::post('/{id}/command', [DeviceRfidController::class, 'sendCommand'])->name('command');
+    Route::post('/{id}/ota', [DeviceRfidController::class, 'pushOta'])->name('ota');
 });
 
 Route::prefix('siswa')->name('siswa.')->middleware(['auth', 'role:admin'])->group(function () {

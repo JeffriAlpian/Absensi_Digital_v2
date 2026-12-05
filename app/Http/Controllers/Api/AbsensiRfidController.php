@@ -16,24 +16,41 @@ class AbsensiRfidController extends Controller
 {
     public function catatAbsensi(Request $request)
     {
-        // Set Timezone & Waktu
+        // Set Timezone & Waktu (gunakan waktu dari alat jika tersedia, mis. saat sync offline)
         $now = Carbon::now('Asia/Jakarta');
-        $tanggal = $request->tanggal ? $request->tanggal : $now->format('Y-m-d');
-        $jam = $request->jam ? $request->jam : $now->format('H:i:s');
+        try {
+            $waktuAbsen = ($request->filled('tanggal') && $request->filled('jam'))
+                ? Carbon::parse($request->tanggal . ' ' . $request->jam, 'Asia/Jakarta')
+                : $now->copy();
+        } catch (\Exception $e) {
+            return response()->json(["status" => "error", "message" => "Format tanggal/jam tidak valid"], 422);
+        }
+
+        $tanggal = $waktuAbsen->format('Y-m-d');
+        $jam = $waktuAbsen->format('H:i:s');
         
         // --- 1. VALIDASI INPUT & API KEY ---
         if (!$request->has(['api_key', 'uid'])) {
             return response()->json(["status" => "error", "message" => "Data JSON tidak lengkap"]);
         }
 
-        $device = RfidModel::where('api_key', $request->api_key)->first();
-        
+        $apiKey = $request->header('X-API-Key') ?? $request->input('api_key');
+        $device = RfidModel::where('api_key', $apiKey)->first();
+
         if (!$device) {
-            return response()->json(["status" => "error", "message" => "API Key tidak valid"]);
+            return response()->json(["status" => "error", "message" => "API Key tidak valid"], 401);
         }
 
-        // Update Last Seen Device
-        $device->update(['last_seen' => $now]);
+        if ($device->status !== 'active') {
+            return response()->json(["status" => "error", "message" => "Device belum aktif atau dinonaktifkan"], 403);
+        }
+
+        // Update Last Seen & Health Status Device
+        $device->update([
+            'last_seen' => $now,
+            'last_heartbeat' => $now,
+            'health_status' => $device->health_status === 'offline' ? 'online' : $device->health_status,
+        ]);
 
         // --- 2. CARI PEMILIK KARTU ---
         // Kita gunakan Eloquent relationship (asumsi model KartuRfid punya relasi ke siswa dan guru)
@@ -62,7 +79,7 @@ class AbsensiRfidController extends Controller
             $noWa = $kartu->siswa->no_wa;
             
             // Proses Absensi Siswa
-            $result = $this->prosesAbsensiSiswa($kartu->siswa, $device->id, $now, $tanggal, $jam);
+            $result = $this->prosesAbsensiSiswa($kartu->siswa, $device->id, $waktuAbsen, $tanggal, $jam);
         } 
         elseif ($kartu->guru) {
             $userType = 'guru';
@@ -71,7 +88,7 @@ class AbsensiRfidController extends Controller
             $noWa = $kartu->guru->no_wa;
             
             // Proses Absensi Guru
-            $result = $this->prosesAbsensiGuru($kartu->guru, $device->id, $now, $tanggal, $jam);
+            $result = $this->prosesAbsensiGuru($kartu->guru, $device->id, $waktuAbsen, $tanggal, $jam);
         } 
         else {
             return response()->json(["status" => "error", "message" => "Kartu terdaftar tapi user tidak aktif/ditemukan"]);
@@ -104,19 +121,20 @@ class AbsensiRfidController extends Controller
     }
 
     // --- PRIVATE FUNCTION: LOGIKA SISWA ---
-    private function prosesAbsensiSiswa($siswa, $deviceId, $now, $tanggal, $jam)
+    private function prosesAbsensiSiswa($siswa, $deviceId, $waktuAbsen, $tanggal, $jam)
     {
         // Ambil jam kelas
         $profil = ProfilSekolah::first();
         $jamMasukMax = $siswa->kelas->jam_masuk ?? '07:30:00';
         $jamPulangMin = $siswa->kelas->jam_pulang ?? '13:00:00';
+        $namaSekolah = $profil->nama_sekolah ?? 'Sekolah';
 
         // Cek Absensi Hari Ini
         $absensi = Absensi::where('siswa_id', $siswa->id)->where('tanggal', $tanggal)->first();
 
         if (!$absensi) {
             // --- ABSEN MASUK ---
-            $keterangan = $now->gt(Carbon::parse($tanggal . ' ' . $jamMasukMax)) ? 'Terlambat' : '';
+            $keterangan = $waktuAbsen->gt(Carbon::parse($tanggal . ' ' . $jamMasukMax, 'Asia/Jakarta')) ? 'Terlambat' : '';
             
             Absensi::create([
                 'siswa_id' => $siswa->id,
@@ -127,7 +145,7 @@ class AbsensiRfidController extends Controller
                 'keterangan' => $keterangan
             ]);
 
-            $pesanWa = "Info Absen:\nAnanda *$siswa->nama* \nNISN: ($siswa->nisn)\ntelah *ABSEN MASUK*" . ($keterangan == 'Terlambat' ? ' (TERLAMBAT)' : '') . "\npada " . $now->format('d-m-Y H:i') . ".\n Terima kasih.\n\n> " . $profil->nama_sekolah;
+            $pesanWa = "Info Absen:\nAnanda *$siswa->nama* \nNISN: ($siswa->nisn)\ntelah *ABSEN MASUK*" . ($keterangan == 'Terlambat' ? ' (TERLAMBAT)' : '') . "\npada " . $waktuAbsen->format('d-m-Y H:i') . ".\n Terima kasih.\n\n> " . $namaSekolah;
 
             return ['status' => 'masuk', 'msg' => "Absen masuk " . ($keterangan ?: 'berhasil'), 'pesan_wa' => $pesanWa];
 
@@ -135,7 +153,7 @@ class AbsensiRfidController extends Controller
             // --- ABSEN PULANG ---
             if (empty($absensi->jam_pulang)) {
                 // Cek apakah sudah waktunya pulang
-                if ($now->lt(Carbon::parse($tanggal . ' ' . $jamPulangMin))) {
+                if ($waktuAbsen->lt(Carbon::parse($tanggal . ' ' . $jamPulangMin, 'Asia/Jakarta'))) {
                     return ['status' => 'sudah_masuk', 'msg' => "Belum jam pulang (Min: $jamPulangMin)."];
                 }
 
@@ -144,7 +162,7 @@ class AbsensiRfidController extends Controller
                     'device_id' => $deviceId // Update device kepulangan jika beda
                 ]);
 
-                $pesanWa = "Info Absen:\nAnanda *$siswa->nama* \nNISN: ($siswa->nisn)\ntelah *ABSEN PULANG*\npada " . $now->format('d-m-Y H:i') . ". Terima kasih.\n\n> " . $profil->nama_sekolah;
+                $pesanWa = "Info Absen:\nAnanda *$siswa->nama* \nNISN: ($siswa->nisn)\ntelah *ABSEN PULANG*\npada " . $waktuAbsen->format('d-m-Y H:i') . ". Terima kasih.\n\n> " . $namaSekolah;
 
                 return ['status' => 'pulang', 'msg' => "Absen pulang berhasil", 'pesan_wa' => $pesanWa];
             } else {
@@ -154,7 +172,7 @@ class AbsensiRfidController extends Controller
     }
 
     // --- PRIVATE FUNCTION: LOGIKA GURU ---
-    private function prosesAbsensiGuru($guru, $deviceId, $now, $tanggal, $jam)
+    private function prosesAbsensiGuru($guru, $deviceId, $waktuAbsen, $tanggal, $jam)
     {
         // Ambil pengaturan jam guru dari profil sekolah (karena 1 baris, ambil first)
         $profil = ProfilSekolah::first();
@@ -166,7 +184,7 @@ class AbsensiRfidController extends Controller
 
         if (!$absensi) {
             // --- MASUK ---
-            $keterangan = $now->gt(Carbon::parse($tanggal . ' ' . $jamMasukMax)) ? 'Terlambat' : '';
+            $keterangan = $waktuAbsen->gt(Carbon::parse($tanggal . ' ' . $jamMasukMax, 'Asia/Jakarta')) ? 'Terlambat' : '';
 
             Absensi::create([
                 'guru_id' => $guru->id,
@@ -177,14 +195,14 @@ class AbsensiRfidController extends Controller
                 'keterangan' => $keterangan
             ]);
 
-            $pesanWa = "Info Absen: Bapak/Ibu *$guru->nama* telah *ABSEN MASUK*" . ($keterangan == 'Terlambat' ? ' (TERLAMBAT)' : '') . " pada " . $now->format('d-m-Y H:i') . ".";
+            $pesanWa = "Info Absen: Bapak/Ibu *$guru->nama* telah *ABSEN MASUK*" . ($keterangan == 'Terlambat' ? ' (TERLAMBAT)' : '') . " pada " . $waktuAbsen->format('d-m-Y H:i') . ".";
 
             return ['status' => 'masuk', 'msg' => "Absen masuk " . ($keterangan ?: 'berhasil'), 'pesan_wa' => $pesanWa];
 
         } else {
             // --- PULANG ---
             if (empty($absensi->jam_pulang)) {
-                if ($now->lt(Carbon::parse($tanggal . ' ' . $jamPulangMin))) {
+                if ($waktuAbsen->lt(Carbon::parse($tanggal . ' ' . $jamPulangMin, 'Asia/Jakarta'))) {
                     return ['status' => 'sudah_masuk', 'msg' => "Belum jam pulang (Min: $jamPulangMin)."];
                 }
 
@@ -193,7 +211,7 @@ class AbsensiRfidController extends Controller
                     'device_id' => $deviceId
                 ]);
 
-                $pesanWa = "Info Absen: Bapak/Ibu *$guru->nama* telah *ABSEN PULANG* pada " . $now->format('d-m-Y H:i') . ".";
+                $pesanWa = "Info Absen: Bapak/Ibu *$guru->nama* telah *ABSEN PULANG* pada " . $waktuAbsen->format('d-m-Y H:i') . ".";
 
                 return ['status' => 'pulang', 'msg' => "Absen pulang berhasil", 'pesan_wa' => $pesanWa];
             } else {
